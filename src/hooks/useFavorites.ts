@@ -10,7 +10,7 @@ import {
 export const useFavorites = () => {
   const [favorites, setFavorites] = useState<FavoriteSong[]>([]);
   const [uploadState, setUploadState] = useState<FavoritesUploadState>({
-    isUploading: false,
+    isUploading: true,
     error: '',
     fileName: '',
     totalSongs: 0,

@@ -59,6 +59,16 @@ export const FavoritesUploader: React.FC<FavoritesUploaderProps> = ({
     fileInputRef.current?.click();
   };
 
+  const reloadButton = (
+    <button
+      onClick={handleReload}
+      disabled={uploadState.isUploading}
+      className="px-4 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white text-sm rounded-xl font-semibold hover:from-yellow-600 hover:to-orange-600 transform hover:scale-105 transition-all duration-200 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      {uploadState.isUploading ? 'Reloading...' : '🔄 Reload'}
+    </button>
+  );
+
   return (
     <div className="bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-5 mb-6 border border-yellow-200/30 relative overflow-hidden">
       <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-yellow-500 to-orange-500 rounded-t-3xl"></div>
@@ -78,13 +88,15 @@ export const FavoritesUploader: React.FC<FavoritesUploaderProps> = ({
       {uploadState.totalSongs === 0 ? (
         <div className="border-2 border-dashed border-gray-300 rounded-2xl p-6 text-center">
           <div className="text-4xl mb-2">📁</div>
-          <p className="text-gray-700 font-medium mb-1">Loading Favorites...</p>
+          <p className="text-gray-700 font-medium mb-1">
+            {uploadState.isUploading ? 'Loading Favorites...' : 'No favorites loaded'}
+          </p>
           <p className="text-sm text-gray-500">
-            Favorites will be loaded from song_hits folder
+            {uploadState.isUploading
+              ? 'Reading files from the song_hits folder'
+              : 'Click Reload to load them from the song_hits folder'}
           </p>
-          <p className="text-xs text-gray-400 mt-2">
-            Add Excel/CSV files to the song_hits folder in your project
-          </p>
+          {!uploadState.isUploading && <div className="mt-4">{reloadButton}</div>}
         </div>
       ) : (
         <div className="space-y-3">
@@ -98,13 +110,7 @@ export const FavoritesUploader: React.FC<FavoritesUploaderProps> = ({
                 </p>
               </div>
             </div>
-            <button
-              onClick={handleReload}
-              disabled={uploadState.isUploading}
-              className="px-4 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white text-sm rounded-xl font-semibold hover:from-yellow-600 hover:to-orange-600 transform hover:scale-105 transition-all duration-200 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {uploadState.isUploading ? 'Reloading...' : '🔄 Reload'}
-            </button>
+            {reloadButton}
           </div>
         </div>
       )}
