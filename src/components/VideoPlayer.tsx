@@ -77,8 +77,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`backdrop-blur-sm rounded-3xl shadow-2xl p-8 text-center border border-blue-200/30 relative overflow-hidden ${
-        isFullscreen ? 'bg-black/95' : 'bg-white/95'
+      className={`backdrop-blur-sm rounded-3xl shadow-2xl text-center border border-blue-200/30 relative overflow-hidden ${
+        isFullscreen ? 'bg-black/95 p-4 flex flex-col' : 'bg-white/95 p-8'
       }`}
     >
       <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-500 to-pink-500 rounded-t-3xl"></div>
@@ -123,7 +123,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           </button>
         </div>
       </div>
-      <div className="aspect-video rounded-2xl overflow-hidden shadow-xl">
+      <div className={`rounded-2xl overflow-hidden shadow-xl ${isFullscreen ? 'flex-1 min-h-0' : 'aspect-video'}`}>
         <YouTube
           videoId={currentSong.id}
           opts={opts}
