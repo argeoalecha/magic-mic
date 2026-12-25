@@ -201,8 +201,8 @@ MIT License - feel free to use for personal or commercial projects.
 - Make sure the address starts with `http://`, not `https://`
 - Check firewall settings on computer
 
-### Favorites box stays on "Loading Favorites..."
-- Refresh the page
+### Favorites are not showing
+- Click **🔄 Reload** in the Favorites box, or refresh the page if it stays on "Loading Favorites..."
 - Check that `song_hits/my_favorites.xlsx` exists
 
 ### "Video won't play"

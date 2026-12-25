@@ -182,7 +182,7 @@ The app has a **2-column layout**:
 - While the queue is empty, each group is listed with an **Add All to Queue** button
 - Songs you add from YouTube search are saved automatically in the **To Organize** group; songs already in `my_favorites.xlsx` are skipped
 - **🔄 Reload:** Reads the files again after you edit them
-- **Clear:** Empties the list on screen only; your files are not changed. Refresh the page to bring it back
+- **Clear:** Empties the list on screen only; your files are not changed. Click **🔄 Reload** to bring it back
 
 **Editing the spreadsheet**
 1. Close the file in Excel before adding songs in the app. The app writes to the same file, so one can overwrite the other's changes.
@@ -312,14 +312,14 @@ rm -rf .next
 npm run dev
 ```
 
-#### 7. Favorites box stays on "Loading Favorites..."
-**Causes:**
-- The page was open while the app was starting or restarting
-- **Clear** was clicked
+#### 7. Favorites are not showing
+**If the box says "No favorites loaded":**
+- Click **🔄 Reload**
+- If an error appears, check that `my_favorites.xlsx` is in the `song_hits` folder
 
-**Solution:**
+**If the box stays on "Loading Favorites...":**
+- The page was probably open while the app was starting or restarting
 - Refresh the page (`Cmd+Shift+R`)
-- If it still doesn't load, check that `my_favorites.xlsx` is in the `song_hits` folder
 
 #### 8. "Cannot find module" or "next: command not found"
 **Solution:** Install the dependencies, then start the app again
