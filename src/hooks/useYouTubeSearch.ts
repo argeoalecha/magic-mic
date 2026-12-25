@@ -26,7 +26,7 @@ const cleanupCache = () => {
   const now = Date.now();
 
   // Remove expired entries
-  for (const [key, entry] of searchCache.entries()) {
+  for (const [key, entry] of Array.from(searchCache.entries())) {
     if (now - entry.timestamp > CACHE_DURATION) {
       searchCache.delete(key);
     }
