@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Playfair_Display } from 'next/font/google';
+import Script from 'next/script';
 
 import '@/index.css';
 
@@ -19,7 +20,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={playfairDisplay.variable}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* youtube-player requests this over http on http pages, which the CSP blocks */}
+        <Script src="https://www.youtube.com/iframe_api" strategy="afterInteractive" />
+      </body>
     </html>
   );
 }
