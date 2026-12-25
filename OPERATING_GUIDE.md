@@ -17,9 +17,13 @@
 - Search for karaoke songs on YouTube
 - Build a queue of songs to sing
 - Play videos with easy navigation controls
+- Keep your favorite songs in an Excel file and queue them by group
+- Use it from an iPhone, iPad or other device on the same Wi-Fi
 - Manage your queue with drag-and-drop reordering
 
-This is a local-only application for personal use, designed for Christmas and family gatherings.
+This is a local-only application for personal use, designed for Christmas and family gatherings. It runs on your Mac and is not hosted online. It has no database: favorites are stored in `song_hits/my_favorites.xlsx`, and the queue is saved in your browser.
+
+**Source code:** https://github.com/argeoalecha/magic-mic (`master` branch)
 
 ---
 
@@ -28,7 +32,7 @@ This is a local-only application for personal use, designed for Christmas and fa
 ### Prerequisites
 
 Before running the app, ensure you have:
-- **Node.js** (version 14 or higher)
+- **Node.js** (version 18.17 or higher)
 - **npm** (comes with Node.js)
 - **YouTube Data API v3 Key** (free from Google Cloud Console)
 
@@ -36,20 +40,22 @@ Before running the app, ensure you have:
 
 1. **Navigate to the project directory:**
    ```bash
-   cd /Users/argeotublealecha/projects-mvp/videoke-Christmas
+   cd /Volumes/1TB_SSD/projects-mvp-ext/videoke-Christmas
    ```
 
-2. **Install dependencies:**
+2. **Install dependencies** (first time only, or if `node_modules` is missing):
    ```bash
-   npm install
+   npm ci
    ```
 
 3. **Configure YouTube API Key:**
    - Create a `.env.local` file in the project root
    - Add your YouTube API key:
      ```
-     NEXT_PUBLIC_YOUTUBE_API_KEY=your_api_key_here
+     YOUTUBE_API_KEY=your_api_key_here
      ```
+   - Do not add a `NEXT_PUBLIC_` prefix. That would expose the key to the browser, and the app no longer reads the old name.
+   - Never commit `.env.local`. The GitHub repository is public.
    - **How to get a YouTube API key:**
      1. Go to [Google Cloud Console](https://console.cloud.google.com/)
      2. Create a new project or select existing one
@@ -61,20 +67,38 @@ Before running the app, ensure you have:
 
 ## Starting the Application
 
-1. **Start the development server:**
+1. **Start the app:**
+
+   On this Mac only:
    ```bash
    npm run dev
    ```
 
-2. **Open in browser:**
+   On this Mac and other devices on the same Wi-Fi:
+   ```bash
+   npm run dev:mobile
+   ```
+
+2. **Open in browser on this Mac:**
    - The app will start on `http://localhost:3000`
-   - If port 3000 is busy, it will use `http://localhost:3001`
+   - If port 3000 is busy, it will use another port, such as `http://localhost:3001`
    - Check the terminal output for the actual URL
 
-3. **Recommended browser:**
-   - **Chrome** (works best, use Incognito mode if needed)
-   - **Edge** (works well)
-   - **Safari** may have localhost security restrictions
+3. **Open on an iPhone, iPad or other device:**
+   - Start the app with `npm run dev:mobile`
+   - Find your Mac's address:
+     ```bash
+     ipconfig getifaddr en0
+     ```
+   - On the device, open `http://<that address>:3000` (for example, `http://192.168.1.100:3000`)
+   - Use `http://`, not `https://`
+   - See `MOBILE_ACCESS_GUIDE.md` for more help
+
+4. **Stop the app:** press `Ctrl+C` in the terminal.
+
+5. **After updating the app:** stop it, start it again, then refresh any open browser tabs.
+
+Use `npm run dev` or `npm run dev:mobile` for everyday use. A production build (`npm run build`, then `npm start`) may not show newly added favorites until it is rebuilt.
 
 ---
 
@@ -85,8 +109,10 @@ Before running the app, ensure you have:
 The app has a **2-column layout**:
 
 **Left Column:**
-- Search bar at the top
-- Search results (shows up to 3 songs)
+- Favorites box at the top
+- Search bar, with the microphone and Search buttons below it
+- Favorites groups (shown while the queue is empty)
+- Search results (matching favorites, plus up to 3 YouTube songs)
 - Queue sidebar (shows all queued songs)
 
 **Right Column:**
@@ -96,16 +122,19 @@ The app has a **2-column layout**:
 ### Basic Workflow
 
 1. **Search for a song:**
-   - Type a song name (e.g., "Jingle Bells karaoke")
-   - Click the "Search" button or press Enter
-   - Wait for results to load
+   - Type a song name (e.g., "Jingle Bells")
+   - Results appear when you pause after 3 or more characters, or click "Search" or press Enter
+   - Or click the microphone and say the song name
 
 2. **Add songs to queue:**
    - Click "➕ Add to Queue" on any search result
    - Song appears in the Queue sidebar on the left
+   - Songs added from YouTube are also saved to your favorites
+   - Or, while the queue is empty, click "Add All to Queue" on a favorites group
 
 3. **Play songs:**
-   - First song auto-plays when queue has 1 song
+   - First song starts when you add songs to an empty queue
+   - On iPhone, you may need to tap play on the first song
    - Click on any song in the queue to play it immediately
    - Use navigation buttons to skip songs
 
@@ -120,16 +149,45 @@ The app has a **2-column layout**:
 ### 🔍 Search Features
 
 **Search Bar (Top Left)**
-- Enter song name + "karaoke" for best results
+- Enter a song name, with the artist if you know it
+- The app adds "karaoke" to every YouTube search for you
 - Example searches:
-  - "Silent Night karaoke"
-  - "All I Want for Christmas karaoke"
-  - "Jingle Bells KARAOKE Lyrics"
+  - "Silent Night"
+  - "All I Want for Christmas Mariah Carey"
+
+**Voice Search**
+- Click the blue microphone button and say the song name
+- Allow microphone access when the browser asks
+- Works best in Chrome on this Mac at `http://localhost:3000`
+- May not work on phones and tablets, because browsers usually block the microphone on `http://` addresses
 
 **Search Results**
-- Shows up to **3 results** to keep interface compact
+- Matching songs from your favorites, plus up to **3 YouTube results**
 - Displays: Song title, Channel name
 - **Clear All button:** Removes search results from view
+
+### ⭐ Favorites
+
+**Where they are stored**
+- `song_hits/my_favorites.xlsx`
+- The app reads the first sheet of every `.xlsx`, `.xls` and `.csv` file in `song_hits`
+- Columns:
+
+| Title of Song | Name of Artist | YouTube URL | Group |
+|---|---|---|---|
+| Required | Optional | Required | Optional |
+
+**Using favorites**
+- Favorites load automatically when you open the app
+- While the queue is empty, each group is listed with an **Add All to Queue** button
+- Songs you add from YouTube search are saved automatically in the **To Organize** group; songs already in `my_favorites.xlsx` are skipped
+- **🔄 Reload:** Reads the files again after you edit them
+- **Clear:** Empties the list on screen only; your files are not changed. Refresh the page to bring it back
+
+**Editing the spreadsheet**
+1. Close the file in Excel before adding songs in the app. The app writes to the same file, so one can overwrite the other's changes.
+2. To sort songs, open the file and change the **Group** column.
+3. Save and close the file, then click **🔄 Reload** in the app.
 
 ### 🎵 Queue Management
 
@@ -144,6 +202,10 @@ The app has a **2-column layout**:
 - **Clear All:** Removes all songs from queue
 - **⏮️ Prev / ⏭️ Next:** Navigate between songs
 
+**Saved queue:**
+- The queue is saved in your browser, so it is still there after a refresh
+- Each device and browser has its own queue
+
 **Auto-play:**
 - First song in queue automatically plays
 - After each song ends, next song plays automatically
@@ -156,10 +218,11 @@ The app has a **2-column layout**:
 - **⏭️ Next button:** Go to next song (disabled if last song)
 
 **Fullscreen Button:**
-- **Orange button** in bottom-right corner
+- **Orange button** in bottom-right corner (moves to the top in fullscreen on short screens, such as a phone held sideways)
 - Click "⛶ Fullscreen" to enter fullscreen mode
 - Shows entire player window (video + controls) in fullscreen
 - Press ESC or click "⏏️ Exit" to exit fullscreen mode
+- **On iPhone:** the player fills the web page instead, so Safari's address bar may stay visible. Tap "⏏️ Exit" to go back
 - Different from YouTube's built-in fullscreen (which only shows video)
 
 **Video Controls:**
@@ -183,7 +246,7 @@ The app has a **2-column layout**:
 
 **Responsive Design:**
 - **Desktop:** 2-column layout (search/queue left, video right)
-- **Mobile:** Stacked layout with compact queue at bottom
+- **Mobile:** Stacked layout with an extra compact queue at the bottom
 
 ---
 
@@ -192,7 +255,7 @@ The app has a **2-column layout**:
 ### Common Issues
 
 #### 1. "Port 3000 is in use"
-**Solution:** The app will automatically use port 3001
+**Solution:** The app will automatically use another port, such as 3001
 - Check terminal for the actual URL
 - Use the URL shown in the terminal output
 
@@ -203,7 +266,8 @@ The app has a **2-column layout**:
 - Use `http://` NOT `https://`
 - Correct: `http://localhost:3000`
 - Wrong: `https://localhost:3000`
-- Try Chrome Incognito mode if Safari doesn't work
+- If it still fails, stop the app, start it again, and refresh the page
+- On a phone or tablet, check that you started the app with `npm run dev:mobile` and that both devices are on the same Wi-Fi
 
 #### 3. "YouTube API access denied"
 **Causes:**
@@ -213,9 +277,10 @@ The app has a **2-column layout**:
 
 **Solution:**
 1. Check `.env.local` file exists
-2. Verify API key is correct
+2. Verify the key is correct and is named `YOUTUBE_API_KEY`
 3. Ensure YouTube Data API v3 is enabled
 4. Check API key restrictions in Google Cloud Console
+5. Restart the app after changing `.env.local`
 
 #### 4. "No search results" or "Search failed"
 **Causes:**
@@ -225,9 +290,9 @@ The app has a **2-column layout**:
 
 **Solution:**
 - Try a different search term
-- Add "karaoke" to your search
+- Add the artist name to your search
 - Check internet connection
-- Wait a few minutes if quota exceeded
+- If the quota is used up, wait for the daily reset (see [API Quota Management](#api-quota-management)). Songs in your favorites still work
 
 #### 5. "Video won't play"
 **Causes:**
@@ -247,20 +312,34 @@ rm -rf .next
 npm run dev
 ```
 
+#### 7. Favorites box stays on "Loading Favorites..."
+**Causes:**
+- The page was open while the app was starting or restarting
+- **Clear** was clicked
+
+**Solution:**
+- Refresh the page (`Cmd+Shift+R`)
+- If it still doesn't load, check that `my_favorites.xlsx` is in the `song_hits` folder
+
+#### 8. "Cannot find module" or "next: command not found"
+**Solution:** Install the dependencies, then start the app again
+```bash
+npm ci
+npm run dev
+```
+
 ### Browser Compatibility
 
 **✅ Recommended:**
-- Chrome (any mode)
-- Chrome Incognito (best for localhost)
+- Chrome (best for voice search)
 - Microsoft Edge
 
-**⚠️ May have issues:**
-- Safari (stricter localhost security)
-- Safari Private Mode (strict HSTS)
+**✅ Also supported:**
+- Safari on Mac, iPhone and iPad
 
-**Fix for Safari:**
-- Use Chrome instead, OR
-- Access via `http://127.0.0.1:3000` instead of localhost
+**If Safari won't load the page:**
+- Check that the address starts with `http://`
+- Try `http://127.0.0.1:3000` instead of localhost (on this Mac only)
 
 ---
 
@@ -270,27 +349,34 @@ This app uses Git for version management.
 
 ### Available Versions
 
+**master** (branch)
+- Current version, with all features and fixes
+- Default branch on GitHub
+
 **baseline-v1** (tagged)
-- Original working version
-- Simple, stable functionality
-- Use this if improvements break something
+- Original version from December 2025
+- Does not have favorites, voice search or fullscreen
 
 **improvement** (branch)
-- Latest features and UI improvements
-- Includes: compact layout, Clear All button, better navigation
-- Currently active development branch
+- Older development branch, no longer updated
 
 ### Switching Versions
 
-**To go back to baseline:**
+Commit your changes first, including `song_hits/my_favorites.xlsx`.
+
+**To look at the original version:**
 ```bash
 git checkout baseline-v1
+npm ci
 npm run dev
 ```
 
-**To use latest improvements:**
+The original version reads the API key from `NEXT_PUBLIC_YOUTUBE_API_KEY`, so search will not work there with the current `.env.local`.
+
+**To return to the current version:**
 ```bash
-git checkout improvement
+git checkout master
+npm ci
 npm run dev
 ```
 
@@ -308,8 +394,10 @@ git branch
 
 **Save current work:**
 ```bash
-git add -A
+git status
+git add song_hits/my_favorites.xlsx   # or the files you changed
 git commit -m "Description of changes"
+git push origin master
 ```
 
 **Create a new feature branch:**
@@ -326,7 +414,7 @@ For detailed git instructions, see `GIT_GUIDE.md`
 ### Keyboard Shortcuts
 
 **Custom Fullscreen:**
-- **ESC:** Exit fullscreen mode (when in fullscreen)
+- **ESC:** Exit fullscreen mode (not on iPhone; tap "⏏️ Exit")
 
 **YouTube Player Shortcuts** (when video is focused):
 - **Spacebar:** Play/Pause
@@ -342,7 +430,7 @@ For detailed git instructions, see `GIT_GUIDE.md`
 1. **Clear search results** when not needed (saves screen space)
 2. **Keep queue under 20 songs** for best performance
 3. **Close other browser tabs** for smoother video playback
-4. **Use Incognito mode** to avoid browser cache issues
+4. **Refresh the page** (`Cmd+Shift+R`) if something looks out of date
 
 ### API Quota Management
 
@@ -350,10 +438,12 @@ YouTube API has daily quotas:
 - **Free tier:** 10,000 units per day
 - **Each search:** ~100 units
 - **Approximately 100 searches per day** possible
+- Pausing while you type can count as a search, so type the full title without long pauses
+- Favorites do not use the quota
 
 **If you hit the quota:**
 - Wait until midnight Pacific Time for reset
-- Consider creating multiple API keys
+- Sing from your favorites in the meantime
 - Use more specific search terms to find songs faster
 
 ---
@@ -361,10 +451,9 @@ YouTube API has daily quotas:
 ## Best Practices
 
 ### For Best Search Results:
-1. Always include "karaoke" in search
+1. Include artist name if known
 2. Add "lyrics" for lyric videos
-3. Include artist name if known
-4. Try "instrumental" for backing tracks
+3. Try "instrumental" for backing tracks
 
 ### For Smooth Sessions:
 1. Build your queue before starting
@@ -373,7 +462,7 @@ YouTube API has daily quotas:
 4. Clear completed songs periodically
 
 ### For Parties:
-1. Pre-load popular songs in queue
+1. Pre-load popular songs in queue, or add a whole favorites group
 2. Keep search results cleared for cleaner view
 3. Use custom fullscreen mode (orange button) for better viewing
 4. Have backup songs ready in queue
@@ -400,11 +489,13 @@ This is a personal project for local use. For issues:
 - Tailwind CSS
 - YouTube Data API v3
 - react-youtube library
+- xlsx (reads and writes the favorites spreadsheet)
 
 **Project Structure:**
 ```
 videoke-Christmas/
 ├── app/                  # Next.js app router
+│   ├── api/             # Favorites and YouTube search (server side)
 │   ├── page.tsx         # Main application page
 │   └── layout.tsx       # Root layout
 ├── src/
@@ -412,8 +503,8 @@ videoke-Christmas/
 │   ├── hooks/           # Custom React hooks
 │   ├── types/           # TypeScript types
 │   └── utils/           # Utility functions
-├── .env.local           # Environment variables (API key)
-└── public/              # Static assets
+├── song_hits/            # Favorites spreadsheet
+└── .env.local            # Environment variables (API key)
 ```
 
 ---
@@ -423,17 +514,21 @@ videoke-Christmas/
 | Action | How To |
 |--------|--------|
 | Search for song | Type in search bar, click Search |
+| Search by voice | Click the blue microphone button |
+| Queue a favorites group | Click "Add All to Queue" (while the queue is empty) |
+| Refresh favorites after editing | Click "🔄 Reload" |
 | Add to queue | Click "➕ Add to Queue" |
 | Play song | Click song in queue |
 | Next song | Click "⏭️ Next" (video or queue) |
 | Previous song | Click "⏮️ Prev" (video or queue) |
-| Fullscreen mode | Click orange "⛶ Fullscreen" button (bottom-right) |
-| Exit fullscreen | Press ESC or click "⏏️ Exit" |
+| Fullscreen mode | Click orange "⛶ Fullscreen" button |
+| Exit fullscreen | Press ESC or click "⏏️ Exit" (on iPhone, tap "⏏️ Exit") |
 | Remove song | Click X on song in queue |
 | Reorder queue | Drag and drop songs |
 | Clear queue | Click "Clear All" in queue |
 | Clear search | Click "Clear All" in search results |
-| Start app | `npm run dev` |
+| Start app (this Mac) | `npm run dev` |
+| Start app (Mac + phones) | `npm run dev:mobile` |
 | Stop app | Press Ctrl+C in terminal |
 
 ---
