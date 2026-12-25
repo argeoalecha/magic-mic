@@ -155,11 +155,17 @@ The app has a **2-column layout**:
 - **⏮️ Prev button:** Go to previous song (disabled if first song)
 - **⏭️ Next button:** Go to next song (disabled if last song)
 
+**Fullscreen Button:**
+- **Orange button** in bottom-right corner
+- Click "⛶ Fullscreen" to enter fullscreen mode
+- Shows entire player window (video + controls) in fullscreen
+- Press ESC or click "⏏️ Exit" to exit fullscreen mode
+- Different from YouTube's built-in fullscreen (which only shows video)
+
 **Video Controls:**
 - Standard YouTube player controls
 - Play/Pause
 - Volume control
-- Fullscreen option
 - Progress bar for seeking
 
 **Navigation:**
@@ -319,14 +325,16 @@ For detailed git instructions, see `GIT_GUIDE.md`
 
 ### Keyboard Shortcuts
 
-While the app doesn't have custom keyboard shortcuts, you can use YouTube player shortcuts when the video is focused:
+**Custom Fullscreen:**
+- **ESC:** Exit fullscreen mode (when in fullscreen)
 
+**YouTube Player Shortcuts** (when video is focused):
 - **Spacebar:** Play/Pause
 - **Left Arrow:** Rewind 5 seconds
 - **Right Arrow:** Forward 5 seconds
 - **Up Arrow:** Volume up
 - **Down Arrow:** Volume down
-- **F:** Fullscreen
+- **F:** YouTube's built-in fullscreen (video only)
 - **M:** Mute
 
 ### Performance Tips
@@ -367,7 +375,7 @@ YouTube API has daily quotas:
 ### For Parties:
 1. Pre-load popular songs in queue
 2. Keep search results cleared for cleaner view
-3. Use fullscreen mode for video
+3. Use custom fullscreen mode (orange button) for better viewing
 4. Have backup songs ready in queue
 
 ---
@@ -419,6 +427,8 @@ videoke-Christmas/
 | Play song | Click song in queue |
 | Next song | Click "⏭️ Next" (video or queue) |
 | Previous song | Click "⏮️ Prev" (video or queue) |
+| Fullscreen mode | Click orange "⛶ Fullscreen" button (bottom-right) |
+| Exit fullscreen | Press ESC or click "⏏️ Exit" |
 | Remove song | Click X on song in queue |
 | Reorder queue | Drag and drop songs |
 | Clear queue | Click "Clear All" in queue |

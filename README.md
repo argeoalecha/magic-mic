@@ -13,6 +13,7 @@ A simple, elegant karaoke application for personal use. Search YouTube for karao
 - 🔍 **YouTube Search** - Search for karaoke songs from YouTube
 - 📋 **Queue Management** - Build and manage your song queue
 - 🎬 **Video Playback** - Embedded YouTube player with controls
+- 🖥️ **Fullscreen Mode** - Custom fullscreen button for entire player window
 - 🔄 **Drag & Drop** - Reorder songs in your queue
 - 📱 **Mobile Responsive** - Works on desktop, iPad, and iPhone
 - ⏭️ **Auto-advance** - Automatically plays next song when current ends
