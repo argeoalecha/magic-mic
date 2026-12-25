@@ -4,7 +4,7 @@
 
 ✅ **YES!** The app works great on iPad, iPhone, and all mobile devices.
 
-The app is fully responsive with mobile-optimized layouts and touch-friendly controls.
+The app runs on your computer, and phones and tablets open it over your WiFi. Layouts adjust to the screen size.
 
 ---
 
@@ -34,18 +34,18 @@ This starts the server on all network interfaces (not just localhost).
 ```
 ▲ Next.js 14.2.35
 - Local:        http://localhost:3000
-- Network:      http://192.168.1.100:3000  ← Use this on iPad!
+- Network:      http://0.0.0.0:3000
 ```
 
 ---
 
 ### Step 2: Find Your Computer's IP Address
 
-If Next.js doesn't show the network URL, find your IP manually:
+The terminal may show `0.0.0.0` instead of your real address. Find it like this:
 
 **On Mac:**
 ```bash
-ifconfig | grep "inet " | grep -v 127.0.0.1
+ipconfig getifaddr en0
 ```
 
 **On Windows:**
@@ -67,7 +67,7 @@ Look for something like:
    ```
    http://192.168.1.100:3000
    ```
-   Replace `192.168.1.100` with YOUR computer's IP address
+   Replace `192.168.1.100` with YOUR computer's IP address. Use `http://`, not `https://`.
 
 3. **Press Go**
 
@@ -81,13 +81,13 @@ Look for something like:
 
 **Landscape Mode:**
 - Similar to desktop: 2-column layout
-- Search/Queue on left
+- Favorites, search and queue on left
 - Video player on right
 - Full keyboard for search
 
 **Portrait Mode:**
 - Stacked vertical layout
-- Search at top
+- Favorites and search at top
 - Queue below search
 - Video player at bottom
 - Compact queue controls
@@ -96,7 +96,7 @@ Look for something like:
 
 **Optimized for smaller screens:**
 - Full-width components
-- Compact queue at bottom
+- Compact queue at bottom, in addition to the full queue
 - Touch-friendly buttons
 - Larger tap targets
 - Swipe-friendly cards
@@ -111,7 +111,8 @@ Look for something like:
 
 ⚠️ **Limited:**
 - Drag-to-reorder queue works but may be finicky on touch
-- Use Play button instead of dragging on mobile
+- Tap a song to jump to it instead of dragging
+- Voice search may not work, because browsers usually block the microphone on `http://` addresses. Use it on the computer at `http://localhost:3000`
 
 ---
 
@@ -130,9 +131,9 @@ Now you have an app icon on your iPad home screen!
 
 ### 2. Fullscreen Video
 
-- Tap the fullscreen button on the YouTube player
-- Video fills entire iPad screen
-- Perfect for karaoke sessions!
+- Tap the orange **⛶ Fullscreen** button to fill the screen with the player, including Prev and Next
+- If the browser doesn't support this, the player fills the web page instead
+- Tap **⏏️ Exit** to go back
 
 ### 3. Rotate to Landscape
 
@@ -155,17 +156,23 @@ iPad may sleep during songs. To prevent:
 - Rotate to landscape when playing
 - Video is much larger
 - Better lyrics visibility
+- You may need to tap play on the first song
+
+### Fullscreen
+
+- Tap the orange **⛶ Fullscreen** button
+- On iPhone, the player fills the web page, so Safari's address bar may stay visible
+- When held sideways, the title bar is smaller and the **⏏️ Exit** button is at the top
 
 ### 2. Queue Access
 
 - Queue appears at bottom in compact mode
 - Shows current song + next few songs
-- Tap to see full queue
+- The full queue is above the video; scroll up to see it
 
 ### 3. Search Results
 
-- Shows 3 songs at a time (same as desktop)
-- Scroll to see all search results
+- Shows matching favorites, plus up to 3 YouTube songs (same as desktop)
 - Tap "Clear All" to hide results
 
 ---
@@ -183,8 +190,8 @@ iPad may sleep during songs. To prevent:
 
 **On Mac:**
 ```
-System Preferences → Security & Privacy → Firewall
-→ Firewall Options
+System Settings → Network → Firewall
+→ Options
 → Ensure Node/Next.js is allowed
 ```
 
@@ -206,13 +213,22 @@ Then access: `http://192.168.1.100:3001`
 
 ---
 
+### Problem: Page opens but buttons don't work, or favorites never load
+
+- Refresh the page
+- Check that the address starts with `http://`
+- If you have an older version of the app, update it. Versions before 25 December 2026 did not work properly in Safari over WiFi
+- Stop the app, start it again, then refresh
+
+---
+
 ### Problem: IP address keeps changing
 
 **Solution: Set Static IP on Your Computer**
 
 **On Mac:**
 ```
-System Preferences → Network → WiFi → Advanced
+System Settings → Network → Wi-Fi → Details
 → TCP/IP → Configure IPv4 → Manually
 → Set IP: 192.168.1.100 (or any available)
 ```
@@ -374,6 +390,7 @@ Using cellular data instead of WiFi:
 If you want to access from anywhere:
 - Need a proper hosting service (Vercel, Netlify)
 - Need authentication
+- Need a database for favorites, because these hosts do not keep changes to local files
 - Outside scope of this setup
 
 ---
@@ -383,10 +400,10 @@ If you want to access from anywhere:
 | Task | Command/Action |
 |------|---------------|
 | Start for mobile | `npm run dev:mobile` |
-| Find computer IP | `ifconfig` (Mac) or `ipconfig` (Win) |
+| Find computer IP | `ipconfig getifaddr en0` (Mac) or `ipconfig` (Win) |
 | Access from iPad | `http://YOUR_IP:3000` |
 | Add to home screen | Safari Share → Add to Home Screen |
-| Fullscreen video | Tap fullscreen icon on player |
+| Fullscreen video | Tap the orange ⛶ Fullscreen button |
 | Check same network | Settings → WiFi → Check network name |
 | Alternative port | `npm run dev:mobile -- -p 3001` |
 
@@ -418,16 +435,12 @@ Setup 1: Computer + iPad
 - iPad: On stand, facing singers
 - Use iPad for all controls
 
-Setup 2: Computer as Display + iPad as Remote
-- Computer: Connected to TV/projector (show video)
-- iPad: Song selection and queue management
-- Both show same content, access from both
+Setup 2: Computer connected to a TV or projector
+- Computer: Runs the server, plays the video, and manages the queue
+- iPad/iPhone: Browse songs or prepare a separate queue
 
-Setup 3: Multiple Devices
-- Computer: Running server
-- iPad 1: Video display
-- iPad 2/iPhone: Queue management
-- All access same app, stay in sync
+Each device has its own queue. A phone or iPad cannot control
+the queue on another device.
 ```
 
 ---
@@ -457,7 +470,7 @@ Setup 3: Multiple Devices
 
 ⚠️ **Partial**:
 - You need internet for searching songs (YouTube API)
-- Queue management works offline
+- The queue can still be viewed and reordered while the app is open
 - Video playback needs internet (streams from YouTube)
 
 ### Will it work on Android tablets?
@@ -465,14 +478,14 @@ Setup 3: Multiple Devices
 ✅ **Yes!** Same instructions apply:
 - Use Chrome or Samsung Internet
 - Access via computer's IP address
-- All features work the same
+- Search, favorites and the queue work the same
 
 ### Can multiple iPads connect?
 
 ✅ **Yes!** Multiple devices can access simultaneously:
-- Same queue shared across all devices
-- Everyone sees the same content
-- Changes sync in real-time (with page refresh)
+- Each device has its own queue, saved in that device's browser
+- Queues do not sync between devices
+- Favorites are shared: songs added on one device appear on the others after a refresh or **🔄 Reload**
 
 ### Does it work on iPad Mini?
 
@@ -489,11 +502,9 @@ Setup 3: Multiple Devices
 
 **To use on iPad:**
 1. Run `npm run dev:mobile` on computer
-2. Note the IP address shown
+2. Find your computer's IP address
 3. Access `http://YOUR_IP:3000` on iPad
 4. Enjoy karaoke! 🎤
-
-The app is **responsive, touch-friendly, and works beautifully** on all iOS devices.
 
 ---
 

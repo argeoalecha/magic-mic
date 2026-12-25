@@ -4,7 +4,7 @@
 1. [Technology Overview](#technology-overview)
 2. [Core Framework & Runtime](#core-framework--runtime)
 3. [Dependencies Deep Dive](#dependencies-deep-dive)
-4. [Development Tools](#development-tools)
+4. [Development Dependencies](#development-dependencies)
 5. [Project Architecture](#project-architecture)
 6. [Data Flow](#data-flow)
 7. [Component Integration](#component-integration)
@@ -16,25 +16,28 @@
 
 ## Technology Overview
 
-**Personal Videoke** is built as a modern, type-safe React application using the Next.js framework with server-side rendering capabilities, though primarily operating as a client-side application for this use case.
+**Personal Videoke** is built as a modern, type-safe React application using the Next.js framework. The interface runs in the browser, and a small set of server-side API routes handles YouTube search and the favorites spreadsheet. There is no database.
 
 ### Tech Stack Summary
 
 | Category | Technology | Version | Purpose |
 |----------|-----------|---------|---------|
-| Framework | Next.js | 14.2.32 | React framework with routing & SSR |
+| Framework | Next.js | 14.2.35 | React framework with routing & API routes |
 | UI Library | React | 18.3.1 | Component-based UI |
 | Language | TypeScript | 5.8.3 | Type safety & IDE support |
-| Styling | Tailwind CSS | 3.4.14 | Utility-first CSS framework |
+| Styling | Tailwind CSS | 3.4.19 | Utility-first CSS framework |
 | Video Player | react-youtube | 10.1.0 | YouTube player integration |
-| Animations | react-spring | 10.0.1 | Physics-based animations |
+| Favorites file | xlsx | 0.18.5 | Reads and writes the favorites spreadsheet |
+| CSV parsing | papaparse | 5.5.3 | File-upload parser (not connected to the interface) |
+| Animations | react-spring | 10.0.3 | Installed but not used |
+| Voice search | Web Speech API | Browser built-in | Speech to text |
 | API | YouTube Data API v3 | - | Video search functionality |
 
 ---
 
 ## Core Framework & Runtime
 
-### Next.js 14.2.32
+### Next.js 14.2.35
 
 **What it is:**
 - React-based framework by Vercel
@@ -50,24 +53,30 @@ Features utilized:
 ✓ Automatic code splitting
 ✓ Built-in CSS support
 ✓ Environment variables (.env.local)
+✓ API Routes (YouTube search and favorites)
+✓ Security headers (next.config.js)
 ✓ Development server with HMR
 
 Features NOT used:
-✗ API Routes (no backend needed)
-✗ Server-side rendering (uses 'use client' directive)
-✗ Static site generation
+✗ Server-side data fetching (the page uses 'use client')
 ✗ Image optimization
 ```
 
 **File structure:**
 ```
 app/
-├── layout.tsx      # Root layout (HTML structure, fonts, metadata)
-└── page.tsx        # Main application page (entry point)
+├── api/
+│   ├── favorites/route.ts       # GET: read favorites
+│   ├── favorites/add/route.ts   # POST: save a song to favorites
+│   └── youtube/search/route.ts  # GET: search YouTube
+├── layout.tsx                   # Root layout (HTML, fonts, YouTube player script)
+└── page.tsx                     # Main application page (entry point)
 ```
 
 **Configuration:**
-- `next.config.js` - Next.js configuration (minimal, using defaults)
+- `next.config.js` - Allowed image hosts and security headers, including the Content Security Policy (CSP)
+- The CSP must not include `upgrade-insecure-requests`. The app is served over `http://` on the local network, and Safari would then try to load the app's own files over `https://` and fail
+- `app/layout.tsx` loads the YouTube player script over `https://`. On `http://` pages the player library asks for it over `http://`, which the CSP blocks
 - Development: `npm run dev` starts server on port 3000
 - Production: `npm run build` creates optimized bundle
 
@@ -89,7 +98,7 @@ app/
 - useEffect     // Side effects (API calls, event listeners)
 - useCallback   // Memoized callbacks to prevent re-renders
 - useRef        // DOM references and mutable values
-- Custom hooks  // Abstracted logic (useQueue, useYouTubeSearch)
+- Custom hooks  // Abstracted logic (useQueue, useYouTubeSearch, useFavorites, useVoiceSearch)
 ```
 
 **Component Pattern:**
@@ -144,12 +153,15 @@ interface YouTubeSong {
   id: string;
   title: string;
   channelTitle: string;
-  thumbnailUrl: string;
+  thumbnail: string;
+  duration?: string;
 }
 
 interface QueueItem extends YouTubeSong {
-  queueId: string;  // Unique queue identifier
-  addedAt: number;  // Timestamp
+  queueId: string;        // Unique queue identifier
+  queuePosition: number;  // Place in the queue
+  addedBy: string;
+  addedAt: Date;
 }
 ```
 
@@ -176,66 +188,60 @@ import YouTube from 'react-youtube';
 <YouTube
   videoId={currentSong.id}
   opts={{
-    height: '600',
+    height: '100%',
     width: '100%',
     playerVars: {
       autoplay: 1,
-      modestbranding: 1,
-      rel: 0
+      controls: 1
     }
   }}
-  onEnd={handleVideoEnd}
-  onReady={handleReady}
+  onEnd={onVideoEnd}
+  onPlay={onVideoPlay}
 />
 ```
 
 **Features used:**
 - Video playback control
-- Event handling (onEnd, onReady, onPlay, onPause)
-- Player state management
+- Event handling (onEnd, onPlay)
 - YouTube IFrame API wrapper
 
 **Integration:**
 - Used in `VideoPlayer.tsx`
-- Manages playback state
 - Auto-advances to next song on end
-- Provides player instance for controls
+
+**Fullscreen:**
+- The Fullscreen button uses the browser's Fullscreen API on the whole player, so Prev, Next and the title stay visible
+- Where that is not supported, such as iPhone Safari, the player fills the page with CSS instead
+- The `short` screen setting in `tailwind.config.js` (height up to 500px) gives phones held sideways a smaller title bar
 
 ---
 
-#### 2. react-spring (10.0.1)
+#### 2. xlsx (0.18.5)
 
-**Purpose:** Physics-based animations
+**Purpose:** Read and write the favorites spreadsheet
 
-**How it works:**
-```typescript
-import { useSpring, animated } from 'react-spring';
+**Used in:**
+- `app/api/favorites/route.ts` - reads the first sheet of every `.xlsx`, `.xls` and `.csv` file in `song_hits/`
+- `app/api/favorites/add/route.ts` - adds songs to `song_hits/my_favorites.xlsx`
+- `src/utils/favoritesParser.ts` - parses uploaded files (upload is not connected to the interface)
 
-const animation = useSpring({
-  from: { opacity: 0, transform: 'translateY(20px)' },
-  to: { opacity: 1, transform: 'translateY(0px)' },
-  config: { tension: 280, friction: 60 }
-});
+---
 
-return <animated.div style={animation}>Content</animated.div>;
-```
+#### 3. papaparse (5.5.3)
 
-**Features:**
-- Smooth, natural animations
-- Spring physics (tension, friction, mass)
-- Gesture-based animations
-- Performance optimized
+**Purpose:** Parse uploaded CSV files in `src/utils/favoritesParser.ts`. The upload code exists, but the interface does not use it.
 
-**Current Usage:**
-- Minimal in baseline (prepared for future enhancements)
-- Can be used for queue reordering animations
-- Smooth transitions between states
+---
+
+#### 4. react-spring (10.0.3)
+
+Installed but not used. Animations use Tailwind CSS classes.
 
 ---
 
 ### Development Dependencies
 
-#### 1. Tailwind CSS (3.4.14)
+#### 1. Tailwind CSS (3.4.19)
 
 **Purpose:** Utility-first CSS framework
 
@@ -260,9 +266,14 @@ module.exports = {
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',
     './src/**/*.{js,ts,jsx,tsx,mdx}',
+    // also ./pages and ./components
   ],
   theme: {
-    extend: {},
+    extend: {
+      screens: {
+        short: { raw: '(max-height: 500px)' },
+      },
+    },
   },
   plugins: [],
 };
@@ -359,23 +370,33 @@ npm run lint  # Check for issues
 videoke-Christmas/
 │
 ├── app/                          # Next.js App Router
-│   ├── layout.tsx               # Root layout (HTML, fonts, metadata)
+│   ├── api/                     # API routes
+│   │   ├── favorites/route.ts       # Read favorites
+│   │   ├── favorites/add/route.ts   # Save a song to favorites
+│   │   └── youtube/search/route.ts  # Search YouTube
+│   ├── layout.tsx               # Root layout (HTML, fonts, YouTube script)
 │   └── page.tsx                 # Main application page
 │
 ├── src/
 │   ├── components/              # React components
-│   │   ├── SearchBar.tsx       # Search input & button
+│   │   ├── SearchBar.tsx       # Search input, voice & search buttons
+│   │   ├── FavoritesUploader.tsx      # Favorites box (reload, clear)
+│   │   ├── FavoritesGroupSelector.tsx # Favorites groups
 │   │   ├── SongResults.tsx     # Display search results
 │   │   ├── QueueSidebar.tsx    # Queue management panel
 │   │   ├── DraggableQueueItem.tsx  # Individual queue item
-│   │   ├── VideoPlayer.tsx     # YouTube player wrapper
+│   │   ├── VideoPlayer.tsx     # YouTube player & fullscreen
 │   │   ├── CompactQueue.tsx    # Mobile queue view
 │   │   ├── ScoreDisplay.tsx    # (Unused - scoring feature)
 │   │   └── MicControls.tsx     # (Unused - mic feature)
 │   │
+│   ├── constants/index.ts       # Shared settings
+│   │
 │   ├── hooks/                   # Custom React hooks
-│   │   ├── useQueue.ts         # Queue state management
-│   │   ├── useYouTubeSearch.ts # YouTube API integration
+│   │   ├── useQueue.ts         # Queue state, saved in local storage
+│   │   ├── useFavorites.ts     # Favorites loading & groups
+│   │   ├── useVoiceSearch.ts   # Speech to text
+│   │   ├── useYouTubeSearch.ts # YouTube search & cache
 │   │   ├── useDebounce.ts      # Debounce utility
 │   │   ├── useMicrophone.ts    # (Unused - mic feature)
 │   │   ├── useAudioAnalysis.ts # (Unused - audio feature)
@@ -386,11 +407,12 @@ videoke-Christmas/
 │   │   └── youtube.ts          # YouTube-specific types
 │   │
 │   ├── utils/                   # Utility functions
-│   │   └── errorHandling.ts    # User-friendly error messages
+│   │   ├── errorHandling.ts    # User-friendly error messages
+│   │   └── favoritesParser.ts  # Favorites parsing & grouping
 │   │
 │   └── index.css               # Global styles & Tailwind imports
 │
-├── public/                      # Static assets
+├── song_hits/my_favorites.xlsx  # Favorites spreadsheet
 │
 ├── .env.local                   # Environment variables (API key)
 ├── package.json                 # Dependencies & scripts
@@ -407,8 +429,14 @@ videoke-Christmas/
 ```
 App (page.tsx)
 │
+├── FavoritesUploader
+│   └── Song count + Reload + Clear
+│
 ├── SearchBar
-│   └── Input + Button
+│   └── Input + Microphone + Search Button
+│
+├── FavoritesGroupSelector (while the queue is empty)
+│   └── Group + "Add All to Queue" Button
 │
 ├── SongResults (conditional)
 │   └── Results[]
@@ -425,13 +453,17 @@ App (page.tsx)
 │           ├── Play Button
 │           └── Remove Button
 │
-└── VideoPlayer (conditional)
-    ├── Now Playing Header
-    │   ├── Prev Button
-    │   ├── Song Title
-    │   └── Next Button
-    └── YouTube Component
-        └── Video Player
+├── VideoPlayer (conditional)
+│   ├── Fullscreen Button
+│   ├── Now Playing Header
+│   │   ├── Prev Button
+│   │   ├── Song Title
+│   │   └── Next Button
+│   └── YouTube Component
+│       └── Video Player
+│
+└── CompactQueue (small screens)
+    └── Current Song + Prev/Next + Up Next
 ```
 
 ---
@@ -468,11 +500,15 @@ SearchBar Component
     ↓
 memoizedSearchSongs(query)
     ↓
-useYouTubeSearch Hook
+Matching favorites shown immediately
+    ↓
+useYouTubeSearch Hook (5-minute cache)
+    ↓
+/api/youtube/search (server)
     ↓
 YouTube Data API v3
     ↓
-Parse Response
+Keep only videos that can be embedded
     ↓
 Update songs state
     ↓
@@ -481,6 +517,8 @@ SongResults Component renders
 User clicks "Add to Queue"
     ↓
 addToQueue(song)
+    ↓
+YouTube songs also saved through /api/favorites/add
 ```
 
 ### 2. Queue Management Flow
@@ -503,9 +541,13 @@ Operations:
 │   └── currentSongIndex++
 ├── playPrevious()
 │   └── currentSongIndex--
-└── playSong(queueId)
-    └── Jump to specific song
+├── playSong(queueId)
+│   └── Jump to specific song
+└── clearQueue()
+    └── Empties the queue
 ```
+
+The queue is saved in the browser's local storage, so it survives a refresh. Each device and browser has its own queue.
 
 ### 3. Video Playback Flow
 
@@ -528,6 +570,31 @@ currentSongIndex increments
     ↓
 New song loads automatically
 ```
+
+### 4. Favorites Flow
+
+```
+Page opens → useFavorites → GET /api/favorites
+    ↓
+Server reads the files in song_hits/
+    ↓
+Songs grouped by the "Group" column
+    ↓
+"Add All to Queue" adds a whole group
+
+YouTube song added → POST /api/favorites/add
+    ↓
+Input validated, duplicates skipped
+    ↓
+Row added to my_favorites.xlsx in the "To Organize" group
+```
+
+**Spreadsheet columns:** `Title of Song`, `Name of Artist`, `YouTube URL`, `Group`
+
+**Limitations:**
+- Excel and the app write to the same file, so close it in Excel before adding songs
+- `next build` reads favorites once at build time, so a production build may not show new songs until it is rebuilt
+- Hosts such as Vercel and Netlify do not keep changes to local files. Hosting the app online would need a database for favorites
 
 ---
 
@@ -555,10 +622,11 @@ export const SearchBar = ({ onSearch, isLoading }) => {
 // app/page.tsx
 const { songs, searchSongs } = useYouTubeSearch();
 
-<SearchBar onSearch={searchSongs} />
+<SearchBar onSearch={memoizedSearchSongs} isLoading={isSearching} />
 <SongResults
-  songs={songs}
-  onSongSelect={addToQueue}  // Callback to add to queue
+  favoriteSongs={favoriteResults}
+  youtubeSongs={songs.slice(0, 3)}
+  onSongSelect={handleSongSelect}  // Adds to queue, saves YouTube songs
 />
 ```
 
@@ -589,11 +657,11 @@ const { queue, currentSong, currentSongIndex, playNext } = useQueue();
 ```typescript
 // DraggableQueueItem.tsx
 const handleDragStart = (e: DragEvent) => {
-  e.dataTransfer.setData('queueIndex', index.toString());
+  e.dataTransfer.setData('text/plain', index.toString());
 };
 
 const handleDrop = (e: DragEvent) => {
-  const fromIndex = parseInt(e.dataTransfer.getData('queueIndex'));
+  const fromIndex = parseInt(e.dataTransfer.getData('text/plain'));
   const toIndex = index;
   onDrop(fromIndex, toIndex);  // Callback to parent
 };
@@ -610,56 +678,53 @@ const handleDrop = (fromIndex, toIndex) => {
 
 ### YouTube Data API v3
 
-**Endpoint Used:**
+**Endpoints Used:**
 ```
-https://www.googleapis.com/youtube/v3/search
+https://www.googleapis.com/youtube/v3/search   # Find videos
+https://www.googleapis.com/youtube/v3/videos   # Check they can be embedded
 ```
 
-**Implementation (useYouTubeSearch.ts):**
+The browser never calls YouTube's API directly. It calls `/api/youtube/search`, which adds the API key on the server.
+
+**Server route (app/api/youtube/search/route.ts), simplified:**
 
 ```typescript
-const searchSongs = async (query: string) => {
-  setIsLoading(true);
-  setError('');
+const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || '';
 
-  try {
-    const response = await fetch(
-      `https://www.googleapis.com/youtube/v3/search?` +
-      `part=snippet` +
-      `&q=${encodeURIComponent(query + ' karaoke')}` +
-      `&type=video` +
-      `&videoCategoryId=10` +  // Music category
-      `&maxResults=10` +
-      `&key=${process.env.NEXT_PUBLIC_YOUTUBE_API_KEY}`
-    );
+export async function GET(request: Request) {
+  const query = new URL(request.url).searchParams.get('q');
+  // Rejects empty queries and queries over 200 characters
 
-    const data = await response.json();
-
-    if (data.error) {
-      throw new Error(data.error.message);
-    }
-
-    const songs = data.items.map(item => ({
-      id: item.id.videoId,
-      title: item.snippet.title,
-      channelTitle: item.snippet.channelTitle,
-      thumbnailUrl: item.snippet.thumbnails.medium.url
-    }));
-
-    setSongs(songs);
-  } catch (err) {
-    setError(createUserFriendlyError(err));
-  } finally {
-    setIsLoading(false);
-  }
-};
+  const response = await fetch(
+    `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video` +
+    `&videoEmbeddable=true&q=${encodeURIComponent(`${query} karaoke`)}` +
+    `&maxResults=10&key=${YOUTUBE_API_KEY}`
+  );
+  // Keeps up to 5 videos that can be embedded
+  return NextResponse.json({ songs, total: songs.length });
+}
 ```
+
+**Browser side (useYouTubeSearch.ts), simplified:**
+
+```typescript
+const response = await fetch(`/api/youtube/search?q=${encodeURIComponent(query)}`);
+const data = await response.json();
+setSongs(data.songs);  // The page shows the first 3
+```
+
+Results are cached in memory for 5 minutes, for up to 50 searches.
 
 **Error Handling (errorHandling.ts):**
 
 ```typescript
 export const createUserFriendlyError = (error: unknown): string => {
   if (error instanceof Error) {
+    // Access denied (key problem or quota used up)
+    if (error.message.includes('403')) {
+      return 'YouTube API access denied. Please check your API key configuration.';
+    }
+
     // API quota exceeded
     if (error.message.includes('quotaExceeded')) {
       return 'YouTube API quota exceeded. Please try again later.';
@@ -722,6 +787,8 @@ npm run dev
 5. Server runs on http://localhost:3000
 6. Reads environment from `.env.local`
 
+Use `npm run dev:mobile` to allow other devices on the same WiFi to open the app.
+
 **Development Features:**
 - Source maps for debugging
 - Detailed error messages
@@ -776,7 +843,7 @@ npm start
 
 ## Type System
 
-### Core Types (src/types/youtube.ts)
+### Core Types (src/types/index.ts)
 
 ```typescript
 // Base YouTube song structure
@@ -784,13 +851,24 @@ export interface YouTubeSong {
   id: string;              // YouTube video ID
   title: string;           // Video title
   channelTitle: string;    // Channel name
-  thumbnailUrl: string;    // Thumbnail image URL
+  thumbnail: string;       // Thumbnail image URL
+  duration?: string;
 }
 
 // Queue-specific extension
 export interface QueueItem extends YouTubeSong {
   queueId: string;         // Unique identifier for queue
-  addedAt: number;         // Timestamp when added
+  queuePosition: number;   // Place in the queue
+  addedBy: string;
+  addedAt: Date;           // When it was added
+}
+
+// Favorite loaded from the spreadsheet
+export interface FavoriteSong extends YouTubeSong {
+  artist: string;
+  group: string;
+  sourceUrl: string;
+  isFavorite: true;
 }
 ```
 
@@ -805,7 +883,9 @@ interface SearchBarProps {
 
 // SongResults
 interface SongResultsProps {
-  songs: YouTubeSong[];
+  favoriteSongs?: FavoriteSong[];
+  youtubeSongs?: YouTubeSong[];
+  songs?: YouTubeSong[];
   onSongSelect: (song: YouTubeSong) => void;
   isLoading: boolean;
   error: string;
@@ -816,6 +896,7 @@ interface SongResultsProps {
 interface VideoPlayerProps {
   currentSong: YouTubeSong | null;
   onVideoEnd?: () => void;
+  onVideoPlay?: () => void;
   onNext?: () => void;
   onPrevious?: () => void;
   currentSongIndex?: number;
@@ -872,8 +953,9 @@ interface UseQueueReturn {
 // Prevent unnecessary re-renders
 const memoizedSearchSongs = useCallback((query: string) => {
   setSearchQuery(query);
+  setFavoriteResults(searchFavorites(query));
   searchSongs(query);
-}, [searchSongs]);
+}, [searchSongs, searchFavorites]);
 
 // Pass memoized version to child
 <SearchBar onSearch={memoizedSearchSongs} />
@@ -890,18 +972,17 @@ const memoizedSearchSongs = useCallback((query: string) => {
 
 ### 3. Code Splitting
 
-Next.js automatically splits code:
-- Each page is a separate bundle
-- Dynamic imports for heavy components
-- Lazy loading of unused features
+Next.js automatically splits JavaScript into separate bundles.
 
 ### 4. CSS Purging
 
-Tailwind removes unused classes in production:
-```
-Development: ~3MB CSS
-Production:  ~10KB CSS (99% reduction)
-```
+Tailwind includes only the classes the app uses.
+
+### 5. Search Cache and Delayed Saving
+
+- Repeated searches within 5 minutes use the cached results
+- Search waits 300ms after typing stops
+- The queue is saved to local storage at most every 500ms
 
 ---
 
@@ -911,20 +992,18 @@ Production:  ~10KB CSS (99% reduction)
 
 ```bash
 # YouTube API Configuration
-NEXT_PUBLIC_YOUTUBE_API_KEY=your_api_key_here
-
-# Next.js prefixes client-side variables with NEXT_PUBLIC_
+YOUTUBE_API_KEY=your_api_key_here
 ```
 
-**Access in code:**
+**Access in code (server only):**
 ```typescript
-const apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
+const apiKey = process.env.YOUTUBE_API_KEY;
 ```
 
 **Security:**
 - `.env.local` is in `.gitignore`
 - Never commit API keys to git
-- Keys prefixed with `NEXT_PUBLIC_` are exposed to browser
+- Do not add a `NEXT_PUBLIC_` prefix, because those variables are exposed to the browser
 
 ---
 
@@ -935,7 +1014,7 @@ const apiKey = process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
 ```
 User opens app in browser
     ↓
-Next.js serves index.html
+Next.js serves the page
     ↓
 React hydrates the page
     ↓
@@ -949,7 +1028,7 @@ Hooks initialize state
     ↓
 User interacts with SearchBar
     ↓
-useYouTubeSearch calls API
+useYouTubeSearch calls /api/youtube/search
     ↓
 Results display in SongResults
     ↓
@@ -976,7 +1055,7 @@ Cycle continues
 - **Fast Refresh:** Instant feedback during development
 - **Built-in TypeScript:** Zero configuration
 - **App Router:** Modern, file-based routing
-- **Future-proof:** Easy to add SSR/API routes if needed
+- **API routes:** Keep the YouTube key on the server and access the favorites file
 
 ### Why React?
 - **Component reusability:** SearchBar, QueueSidebar, etc.
@@ -1013,7 +1092,7 @@ Cycle continues
 | Chrome | 90+ | ✅ Fully supported |
 | Edge | 90+ | ✅ Fully supported |
 | Firefox | 88+ | ✅ Fully supported |
-| Safari | 14+ | ⚠️ localhost restrictions |
+| Safari | 14+ | ✅ Supported (use `http://` addresses) |
 | Mobile Safari | 14+ | ✅ Supported |
 | Chrome Mobile | 90+ | ✅ Supported |
 
@@ -1024,6 +1103,8 @@ Cycle continues
 - CSS Grid & Flexbox
 - HTML5 Video
 - Local Storage
+- Web Speech API (voice search only; needs `localhost` or `https://`)
+- Fullscreen API (optional; the app has a fallback)
 - Drag and Drop API
 
 ---
@@ -1034,7 +1115,7 @@ Cycle continues
 
 **✅ Easy to add:**
 - More search filters
-- Playlist saving (localStorage)
+- Playlist saving
 - Volume controls
 - Playback speed
 - Loop functionality
@@ -1042,12 +1123,13 @@ Cycle continues
 
 **✅ Moderate effort:**
 - User accounts (auth)
-- Cloud storage (Firebase)
+- Hosting online, with a database for favorites
 - Collaborative queues
 - Song recommendations
-- Favorites system
 
-**✅ Removed but code exists:**
+**✅ Not used, but code exists:**
+- Favorites file upload (`uploadFavoritesFile` in useFavorites.ts)
+- Microphone controls (MicControls.tsx)
 - Microphone input (useMicrophone.ts)
 - Audio analysis (useAudioAnalysis.ts)
 - Performance scoring (usePerformanceScoring.ts)
@@ -1064,6 +1146,8 @@ Cycle continues
 | TypeScript | Apache 2.0 | ✅ Yes |
 | Tailwind CSS | MIT | ✅ Yes |
 | react-youtube | MIT | ✅ Yes |
+| xlsx | Apache 2.0 | ✅ Yes |
+| papaparse | MIT | ✅ Yes |
 | react-spring | MIT | ✅ Yes |
 
 **All dependencies use permissive licenses suitable for personal and commercial use.**
@@ -1079,7 +1163,7 @@ Personal Videoke leverages a modern, well-integrated stack:
 3. **TypeScript** ensures type safety and code quality
 4. **Tailwind CSS** creates a beautiful, responsive UI
 5. **react-youtube** integrates YouTube video playback
-6. **YouTube API** provides the content search
+6. **YouTube API** provides the content search, through a server-side route
 7. **Custom hooks** abstract complex logic
 8. **Component composition** creates a maintainable codebase
 
@@ -1087,5 +1171,5 @@ Each technology serves a specific purpose and integrates seamlessly with the oth
 
 ---
 
-**Last Updated:** December 2024
-**Version:** 0.1.0 (Improvement Branch)
+**Last Updated:** December 2026
+**Version:** 0.1.0 (`master` branch)
