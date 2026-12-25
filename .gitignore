@@ -18,6 +18,9 @@
 .DS_Store
 *.pem
 
+# claude session state
+SESSION_CHECKPOINT.md
+
 # debug
 npm-debug.log*
 yarn-debug.log*
